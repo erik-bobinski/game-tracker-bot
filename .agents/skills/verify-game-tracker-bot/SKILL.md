@@ -18,22 +18,31 @@ changes to account resolution, adapters, enrichment, cards, delivery or polling.
 `bun run verify` is an alias. Neither command launches a gateway/polling daemon,
 syncs commands, reads Railway, nor leaves a bot running.
 
-Set these non-secret values outside the repo:
+Everything the live test needs is in the Infisical **Game Tracker Live Testing**
+project, `dev /live-testing`, including the test identifiers (`LIVE_RIOT_ID`,
+`LIVE_GAME`, `LIVE_DISCORD_APPLICATION_ID`, `DEV_GUILD_ID`,
+`NOTIFICATION_CHANNEL_ID`). Don't ask the owner for them. This repo is public,
+so the project ID isn't written here: get it from `infisical sm projects list`.
 
 ```sh
-export LIVE_RIOT_ID='name#tag'  # one owner-approved real account with a completed recent match
-export LIVE_GAME=valorant     # lol, valorant or tft; run only the affected game
-export LIVE_DISCORD_APPLICATION_ID='<dedicated-dev-application-id>'
-export DEV_GUILD_ID='<riot-tracker-testing-server-id>'
-export NOTIFICATION_CHANNEL_ID='<riot-tracker-dev-channel-id>'
 infisical run --projectId '<project-id>' --env dev --path /live-testing -- \
   env DEV_MODE=true bun run test:live
 ```
 
-The dedicated Infisical **Game Tracker Live Testing** project, `dev /live-testing`,
-contains only the dev bot token and API
-credentials needed by the adapters (`DISCORD_BOT_TOKEN`, `RIOT_API_KEY`,
-`RIOT_TFT_API_KEY`, `HENRIK_API_KEY`, optional region/platform settings). The
+`LIVE_GAME` is set to valorant there. Values given to `env` override
+Infisical's, so `env DEV_MODE=true LIVE_GAME=lol` tests another game. CI keeps
+its own copies of the identifiers as GitHub environment secrets (see below), so
+change both together.
+
+If the CLI isn't logged in, `infisical login` signs in with Google through a
+browser. It needs a terminal, so in an agent shell run it under
+`script -qfc 'infisical login' <log>` to get the sign-in link. If the browser
+shows a token instead of returning to the CLI, take it from the user through a
+secret prompt, pipe it into a fresh `infisical login`, and delete the log.
+
+The project also holds the dev bot token and the API credentials the adapters
+need (`DISCORD_BOT_TOKEN`, `RIOT_API_KEY`, `RIOT_TFT_API_KEY`,
+`HENRIK_API_KEY`, optional region/platform settings). The
 current adapter layer reads all three provider keys even when only one game is
 exercised. CI has a read-only Viewer identity in this isolated project and no
 organization access. The regular app project's root contains other automation
@@ -90,7 +99,7 @@ This follows T3 Code's [PR Vouch](https://github.com/pingdotgg/t3code/blob/main/
 and [one-use fork preview label](https://github.com/pingdotgg/t3code/blob/main/.github/workflows/mobile-eas-preview-fork.yml)
 patterns, adapted to real API tests:
 
-- Normal CI runs format, lint, typecheck, offline tests and audit for public PRs.
+- Normal CI runs the `bun run check` steps, with no API keys, for public PRs.
 - The trusted `live-gate.yml` workflow reads GitHub metadata to determine whether
   runtime `src/`, dependencies, dependency patches, Dockerfile, trust policy or
   CI/live workflows changed. Docs and test-only changes need no API call.
@@ -169,6 +178,23 @@ upstream workflow definitions, not arbitrary fork workflow edits. Keep fork
 GITHUB_TOKEN permissions read-only. No persistent GitHub secret, Railway access,
 per-contributor identity or production bot token is needed. See the
 [Infisical GitHub OIDC guide](https://infisical.com/docs/documentation/platform/identities/oidc-auth/github).
+
+## One-match replay (`report-match`)
+
+`bun run admin report-match 'name#tag' --game <game> [--index n] [--out card.png]`
+runs one live match through the same adapter, enrichment and posting path the
+match engine uses, with no bot process or polling. Run it for any change to
+adapters, enrichment, the card or the embed: render with `--out` first, then post
+to the dev channel and check it. The recipe, including how to find a player who
+played a given mode, is in [`features/report-match.md`](features/report-match.md).
+
+## Feature recipes
+
+Optional manual recipes for one behavior at a time, driven through
+`bun run admin … --json`: [bot boot](features/bot-boot.md),
+[signup](features/signup.md), [track and untrack](features/track.md),
+[report mock](features/report-mock.md), [report match](features/report-match.md)
+and [servers](features/servers.md).
 
 ## Desktop Discord checklist for agents
 
